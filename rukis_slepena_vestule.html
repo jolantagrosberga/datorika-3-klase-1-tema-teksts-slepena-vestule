@@ -59,6 +59,7 @@ button.act{font:inherit;font-size:22px;padding:11px 26px;border:0;border-radius:
 button.act.green{background:#1e6b45;box-shadow:0 3px 0 #11452b}
 button.act:active{transform:translateY(2px);box-shadow:none}
 button.act.teach{background:#5b4a37;box-shadow:0 3px 0 #3b2f17;font-size:17px;padding:9px 14px}
+button.act.go{animation:nyPulse 1.6s ease-in-out infinite}
 button.act:disabled{background:#cfc6b8;box-shadow:none;cursor:default}
 .check{font-size:27px;line-height:1.55;margin-top:14px;min-height:46px}
 .check span{display:inline-block;padding:0 6px;border-radius:6px;margin:0 2px}
@@ -189,6 +190,7 @@ footer .cred b{display:block;color:#b3202a;font-size:13px}
              placeholder="Uzraksti teikumu pareizi šeit…">
       <div class="ctr">
         <button class="act" id="btnCheck">Pārbaudīt</button>
+        <button class="act green go hidden" id="btnGo">Nākamais teikums →</button>
         <button class="act green" id="btnHint" disabled>Rūķa padoms</button>
         <span class="lbl">Vari spiest arī Enter.</span>
         <button class="act teach hidden" id="btnFill">Ielikt atbildi</button>
@@ -390,7 +392,7 @@ const DIAC = {"ā":"a","č":"c","ē":"e","ģ":"g","ī":"i","ķ":"k","ļ":"l","ņ
               "Ā":"A","Č":"C","Ē":"E","Ģ":"G","Ī":"I","Ķ":"K","Ļ":"L","Ņ":"N","Š":"S","Ū":"U","Ž":"Z"};
 
 const $ = id => document.getElementById(id);
-let li = 0, level = "viegls", teacher = false, busy = false, busyTimer = null;
+let li = 0, level = "viegls", teacher = false, busy = false, busyTimer = null, busySince = 0;
 
 /* Katrai vēstulei un līmenim savs stāvoklis. Saglabājas, kamēr lapu nepārlādē. */
 const ST = {};
@@ -474,6 +476,7 @@ function render(){
   $("inp").value = s.input; $("inp").className = "inp"; $("inp").disabled = false;
   $("check").innerHTML = s.check; $("msg").textContent = s.msg; $("msg").className = s.msgCls;
   $("btnHint").disabled = !s.wrongOnce; $("btnCheck").disabled = false;
+  $("btnGo").classList.add("hidden"); $("btnCheck").classList.remove("hidden"); $("btnHint").classList.remove("hidden");
   focusInp();
 }
 
@@ -566,7 +569,11 @@ function success(){
   // stāvoklis tiek saglabāts uzreiz — arī tad, ja skolēns pa vidu pārslēdzas
   s.step++; s.wrongOnce = false; s.input = ""; s.check = ""; s.msg = ""; s.msgCls = "msg";
   if(s.step >= L.lines.length){ s.done = true; if(level === "viegls") EARNED.add(li); }
-  busyTimer = setTimeout(finishBusy, 1400);
+  // Nepāriet pats: skolēns izlasa ziņu un spiež „Nākamais teikums” (vai Enter pēc 1 s)
+  busySince = Date.now();
+  $("btnCheck").classList.add("hidden"); $("btnHint").classList.add("hidden");
+  $("btnGo").textContent = s.done ? "Atvērt atšifrēto vēstuli →" : "Nākamais teikums →";
+  $("btnGo").classList.remove("hidden");
 }
 
 function finishBusy(){
@@ -655,6 +662,10 @@ $("btnHint").onclick = hint;
 $("btnStart").onclick = ()=>{ S().started = true; $("intro").classList.add("hidden"); focusInp(); };
 $("btnAgain").onclick = ()=>{ delete ST[key(li, level)]; S().started = true; render(); };
 $("inp").addEventListener("keydown", e=>{ if(e.key === "Enter"){ e.preventDefault(); check(); } });
+$("btnGo").onclick = ()=>{ if(busy && Date.now() - busySince > 700) finishBusy(); };   // dubultklikšķis uz „Pārbaudīt” nepārlec
+document.addEventListener("keydown", e=>{                     // Enter pēc pareizas atbildes = nākamais (ne ātrāk kā pēc 1 s)
+  if(busy && e.key === "Enter"){ e.preventDefault(); if(Date.now() - busySince > 1000) finishBusy(); }
+});
 $("inp").addEventListener("input", ()=>{ S().input = $("inp").value; });
 document.addEventListener("keydown", e=>{
   if(e.key === "Tab") e.preventDefault();                 // Tab skolas datoros nelieto
