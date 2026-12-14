@@ -48,8 +48,9 @@ h1 svg{width:26px;height:26px}
 .broken{font-family:"Courier New",Courier,monospace;font-size:33px;line-height:1.35;color:#3b2f17;
         margin-top:6px;min-height:80px;display:flex;align-items:center}
 .answer{font-size:18px;color:#1e6b45;margin-top:2px;font-weight:bold}
-.inp{margin-top:14px;width:100%;font:inherit;font-size:33px;padding:12px 18px;border:3px solid #e2d3b0;
-     border-radius:12px;outline:none;color:#2b2118;background:#fff}
+.inp{margin-top:12px;width:100%;font:inherit;font-size:29px;line-height:1.25;padding:8px 16px;border:3px solid #e2d3b0;
+     border-radius:12px;outline:none;color:#2b2118;background:#fff;resize:none;display:block;
+     height:calc(3 * 1.25em + 22px);overflow-y:auto}
 .inp:focus{border-color:#1e6b45;box-shadow:0 0 0 4px rgba(30,107,69,.15)}
 .inp.good{border-color:#1e6b45;background:#eef8f0}
 .inp.badin{border-color:#b3202a}
@@ -167,7 +168,7 @@ footer .cred b{display:block;color:#b3202a;font-size:13px}
     </div>
     <div class="stats">
       <div class="stat"><b id="sNum">1 / 7</b><span>teikums</span></div>
-      <div class="stat"><b id="sPts">0</b><span>punkti</span></div>
+      <div class="stat"><b id="sPts">0</b><span>punkti kopā</span></div>
       <div class="stat"><b id="sHints">0</b><span>rūķa padomi</span></div>
     </div>
   </header>
@@ -186,8 +187,8 @@ footer .cred b{display:block;color:#b3202a;font-size:13px}
         <div class="broken" id="broken"></div>
         <div class="answer hidden" id="answer"></div>
       </div>
-      <input class="inp" id="inp" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
-             placeholder="Uzraksti teikumu pareizi šeit…">
+      <textarea class="inp" id="inp" rows="3" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+             placeholder="Uzraksti teikumu pareizi šeit…"></textarea>
       <div class="ctr">
         <button class="act" id="btnCheck">Pārbaudīt</button>
         <button class="act green go hidden" id="btnGo">Nākamais teikums →</button>
@@ -419,7 +420,7 @@ const points = st => Math.max(0, st.earned - st.hints*PTS_HINT);
 const maxPoints = L => L.lines.length*(PTS_OK+PTS_FIRST);
 const ptsWord = n => (n % 10 === 1 && n % 100 !== 11) ? "punkts" : "punkti";   // 21 punkts, 22 punkti
 const hintText = n => n ? "−" + n*PTS_HINT : "0";
-function totalPoints(){ return Object.values(ST).filter(st=>st.done).reduce((a,st)=>a+points(st),0); }
+function totalPoints(){ return Object.values(ST).reduce((a,st)=>a+points(st),0); }   // visas vēstules un līmeņi, arī nepabeigtās
 const unlocked = (i, lv) => lv === "viegls" || teacher || EARNED.has(i) || S(i, "viegls").done;
 
 /* ---------- pogas ---------- */
@@ -465,7 +466,7 @@ function render(){
   $("nyWin").classList.add("hidden");
   $("intro").classList.add("hidden");
   $("sNum").textContent = Math.min(s.step+1, L.lines.length) + " / " + L.lines.length;
-  $("sPts").textContent = points(s); $("sHints").textContent = hintText(s.hints);
+  $("sPts").textContent = totalPoints(); $("sHints").textContent = hintText(s.hints);
   if(s.done){ showFinal(); playMagic(); return; }
   stopMagic();
   if(!s.started){ $("introText").innerHTML = introText(); $("intro").classList.remove("hidden"); }
@@ -548,7 +549,7 @@ function hint(){
   const tw = LETTERS[li].lines[s.step].split(" "), vw = norm($("inp").value).split(" ");
   let i = tw.findIndex((w,k)=>vw[k] !== w);
   if(i < 0) i = 0;
-  s.hints++; $("sHints").textContent = hintText(s.hints); $("sPts").textContent = points(s);
+  s.hints++; $("sHints").textContent = hintText(s.hints); $("sPts").textContent = totalPoints();
   showMsg("Rūķis čukst: " + (i+1) + ". vārds jāraksta „" + tw[i] + "”. (−" + PTS_HINT + " punkti)", "msg");
   focusInp();
 }
@@ -562,7 +563,7 @@ function success(){
   const pos = s.order[n];                    // burti atveras nejaušā secībā
   const gain = teacher ? 0 : PTS_OK + (s.triesStep === 1 ? PTS_FIRST : 0);   // skolotāja režīmā punktus nedod
   s.earned += gain; s.triesStep = 0;
-  $("sPts").textContent = points(s);
+  $("sPts").textContent = totalPoints();
   $("msg").textContent = "Pareizi! Tu atklāji burtu „" + L.word[pos] + "”." + (gain ? " +" + gain + " punkti" + (gain > PTS_OK ? " (ar pirmo reizi!)" : "") : "");
   $("msg").className = "msg";
   const c = $("cell"+pos); c.textContent = L.word[pos]; c.style.animation = ""; c.classList.add("open"); c.classList.remove("cur");
