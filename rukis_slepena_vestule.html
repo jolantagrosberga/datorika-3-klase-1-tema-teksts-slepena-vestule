@@ -258,7 +258,6 @@ footer .cred b{display:block;color:#b3202a;font-size:13px}
         <span class="st" id="finalStats"></span>
         <span style="display:flex;gap:10px">
           <button class="act" id="btnNext">Nākamā vēstule</button>
-          <button class="act green" id="btnAgain">Šo vēstuli vēlreiz</button>
         </span>
       </div>
     </div>
@@ -416,7 +415,8 @@ const esc = s => s.replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'
 const EARNED = new Set();                     // vēstules, kurām grūtais līmenis jau nopelnīts (paliek atvērts)
 /* Punkti: +10 par pareizu teikumu, +5 papildus par pareizu ar pirmo mēģinājumu, −3 par katru rūķa padomu */
 const PTS_OK = 10, PTS_FIRST = 5, PTS_HINT = 3;
-const points = st => Math.max(0, st.earned - st.hints*PTS_HINT);
+const points = st => st.earned - st.hints*PTS_HINT;            // katrs padoms vienmēr atņem 3 (var būt arī mīnusā)
+const fmtPts = n => n < 0 ? "−" + (-n) : String(n);
 const maxPoints = L => L.lines.length*(PTS_OK+PTS_FIRST);
 const ptsWord = n => (n % 10 === 1 && n % 100 !== 11) ? "punkts" : "punkti";   // 21 punkts, 22 punkti
 const hintText = n => n ? "−" + n*PTS_HINT : "0";
@@ -466,7 +466,7 @@ function render(){
   $("nyWin").classList.add("hidden");
   $("intro").classList.add("hidden");
   $("sNum").textContent = Math.min(s.step+1, L.lines.length) + " / " + L.lines.length;
-  $("sPts").textContent = totalPoints(); $("sHints").textContent = hintText(s.hints);
+  $("sPts").textContent = fmtPts(totalPoints()); $("sHints").textContent = hintText(s.hints);
   if(s.done){ showFinal(); playMagic(); return; }
   stopMagic();
   if(!s.started){ $("introText").innerHTML = introText(); $("intro").classList.remove("hidden"); }
@@ -549,7 +549,7 @@ function hint(){
   const tw = LETTERS[li].lines[s.step].split(" "), vw = norm($("inp").value).split(" ");
   let i = tw.findIndex((w,k)=>vw[k] !== w);
   if(i < 0) i = 0;
-  s.hints++; $("sHints").textContent = hintText(s.hints); $("sPts").textContent = totalPoints();
+  s.hints++; $("sHints").textContent = hintText(s.hints); $("sPts").textContent = fmtPts(totalPoints());
   showMsg("Rūķis čukst: " + (i+1) + ". vārds jāraksta „" + tw[i] + "”. (−" + PTS_HINT + " punkti)", "msg");
   focusInp();
 }
@@ -563,7 +563,7 @@ function success(){
   const pos = s.order[n];                    // burti atveras nejaušā secībā
   const gain = teacher ? 0 : PTS_OK + (s.triesStep === 1 ? PTS_FIRST : 0);   // skolotāja režīmā punktus nedod
   s.earned += gain; s.triesStep = 0;
-  $("sPts").textContent = totalPoints();
+  $("sPts").textContent = fmtPts(totalPoints());
   $("msg").textContent = "Pareizi! Tu atklāji burtu „" + L.word[pos] + "”." + (gain ? " +" + gain + " punkti" + (gain > PTS_OK ? " (ar pirmo reizi!)" : "") : "");
   $("msg").className = "msg";
   const c = $("cell"+pos); c.textContent = L.word[pos]; c.style.animation = ""; c.classList.add("open"); c.classList.remove("cur");
@@ -603,9 +603,9 @@ function showFinal(){
   $("finalLetter").innerHTML = L.lines.map(esc).join(" ") + "<br><i>" + esc(L.sign) + "</i>";
   const pts = points(s), mx = maxPoints(L), stars = pts >= mx*0.9 ? 3 : pts >= mx*0.7 ? 2 : 1;
   $("finalScore").innerHTML = '<span class="stars">' + "★".repeat(stars) + '<span class="off">' + "★".repeat(3-stars) + "</span></span> " +
-    "<b>" + pts + "</b> no " + mx + " punktiem" + (s.hints ? ' <span class="hp">(padomi ' + hintText(s.hints) + ")</span>" : "");
+    "<b>" + fmtPts(pts) + "</b> no " + mx + " punktiem" + (s.hints ? ' <span class="hp">(padomi ' + hintText(s.hints) + ")</span>" : "");
   const tot = totalPoints();
-  $("finalStats").innerHTML = "Kopā visās vēstulēs: <b>" + tot + "</b> " + ptsWord(tot);
+  $("finalStats").innerHTML = "Kopā visās vēstulēs: <b>" + fmtPts(tot) + "</b> " + ptsWord(Math.abs(tot));
   if(!s.wish) s.wish = pickWish();
   const w = esc(s.wish), lw = L.word.toLowerCase(), at = s.wish.toLowerCase().indexOf(lw);
   $("finalWish").innerHTML = at < 0 ? w : esc(s.wish.slice(0,at)) + "<b>" + esc(s.wish.slice(at, at+lw.length)) + "</b>" + esc(s.wish.slice(at+lw.length));
@@ -614,7 +614,7 @@ function showFinal(){
     $("btnNext").onclick = ()=>switchTo(li, "grūts");
   } else {
     const nx = (li+1) % LETTERS.length;
-    $("btnNext").textContent = nx ? (nx+1) + ". vēstule →" : "1. vēstule →";
+    $("btnNext").textContent = "Iet uz nākamo vēstuli →";
     $("btnNext").onclick = ()=>switchTo(nx, unlocked(nx, "grūts") ? "grūts" : "viegls");
   }
   if(!s.ny){
@@ -661,7 +661,6 @@ document.addEventListener("keydown", e=>{
 $("btnCheck").onclick = check;
 $("btnHint").onclick = hint;
 $("btnStart").onclick = ()=>{ S().started = true; $("intro").classList.add("hidden"); focusInp(); };
-$("btnAgain").onclick = ()=>{ delete ST[key(li, level)]; S().started = true; render(); };
 $("inp").addEventListener("keydown", e=>{ if(e.key === "Enter"){ e.preventDefault(); check(); } });
 $("btnGo").onclick = ()=>{ if(busy && Date.now() - busySince > 700) finishBusy(); };   // dubultklikšķis uz „Pārbaudīt” nepārlec
 document.addEventListener("keydown", e=>{                     // Enter pēc pareizas atbildes = nākamais (ne ātrāk kā pēc 1 s)
